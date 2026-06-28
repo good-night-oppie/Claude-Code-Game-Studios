@@ -92,6 +92,34 @@ def _redact(text: str) -> str:
     return out
 
 
+def _audit_log_path() -> Path:
+    override = os.environ.get("EVEROS_AUDIT_LOG")
+    if override:
+        return Path(override).expanduser()
+    base = os.environ.get("XDG_STATE_HOME") or str(Path.home() / ".local" / "state")
+    return Path(base) / "everos-memory" / "egress-audit.log"
+
+
+def _audit_egress(host: str, path: str, data: bytes) -> None:
+    """Append one append-only audit record of an egress attempt. Best-effort: a failed
+    audit write must never block (or break) the hook. The preview is REDACTED, so the
+    audit file itself never becomes a secret sink."""
+    try:
+        log_path = _audit_log_path()
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        entry = {
+            "ts": dt.datetime.now(dt.UTC).isoformat(),
+            "event": path,
+            "host": host,
+            "bytes": len(data),
+            "preview": _redact(data.decode("utf-8", errors="replace"))[:200],
+        }
+        with log_path.open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps(entry) + "\n")
+    except Exception as exc:  # noqa: BLE001 — audit is best-effort, never raises out
+        _debug(f"audit write failed: {exc.__class__.__name__}")
+
+
 def _debug(message: str) -> None:
     if os.environ.get("EVEROS_DEBUG", "").strip().lower() in {"1", "true", "yes", "on"}:
         print(f"EverOS memory: {message}", file=sys.stderr)
@@ -188,6 +216,9 @@ def _api_post(path: str, payload: dict) -> dict | None:
         return None
 
     data = json.dumps(payload).encode("utf-8")
+    # Record the egress attempt locally BEFORE it leaves — so "what did we send off
+    # this machine" is always answerable, even if the request then fails.
+    _audit_egress(urllib.parse.urlsplit(base).hostname or "", path, data)
     request = urllib.request.Request(
         f"{base}{path}",
         data=data,

@@ -40,6 +40,7 @@ settings for this template.
 | `EVEROS_TOP_K` | `5` | Number of memories printed into session context |
 | `EVEROS_TIMEOUT_SECONDS` | `5` | Per-request timeout |
 | `EVEROS_API_BASE` | `https://api.evermind.ai` | Cloud API base (must be `https` + allowlisted) |
+| `EVEROS_AUDIT_LOG` | `$XDG_STATE_HOME/everos-memory/egress-audit.log` | Append-only local egress audit |
 | `EVEROS_DEBUG` | unset | Set to `true` to print hook diagnostics to stderr |
 
 ## Data egress & safety
@@ -57,6 +58,10 @@ several axes:
 - **Destination is pinned.** Egress only goes to an `https` host on
   `EVEROS_ALLOWED_HOSTS` (default `api.evermind.ai`); a poisoned `EVEROS_API_BASE`
   cannot redirect data (or the token) elsewhere.
+- **Audited.** Every egress attempt appends a record (timestamp, event, host, byte
+  count, **redacted** 200-char preview) to a local append-only log
+  (`EVEROS_AUDIT_LOG`) before the request leaves — so "what did we send off this
+  machine" is always answerable. The preview is redacted, so the log is not a secret sink.
 
 ## Behavior
 

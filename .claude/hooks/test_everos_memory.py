@@ -24,6 +24,7 @@ _EVEROS_ENV = (
     "EVEROS_API_BASE",
     "EVEROS_ALLOWED_HOSTS",
     "EVEROS_API_KEY",
+    "EVEROS_AUDIT_LOG",
 )
 
 
@@ -117,6 +118,36 @@ class TestRedactor(_EnvTestCase):
         benign = "Claude Code session ended for project foo on branch main. Recent commits:\n1a2b3c fix the bug"
         # short SHA (6 hex) and normal prose must survive untouched
         self.assertEqual(everos._redact(benign), benign)
+
+
+class TestAuditLog(_EnvTestCase):
+    def test_writes_redacted_append_only_record(self):
+        import json
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            log = pathlib.Path(tmp) / "egress-audit.log"
+            os.environ["EVEROS_AUDIT_LOG"] = str(log)
+            payload = b'{"content":"api_key=supersecretvalue123"}'
+
+            everos._audit_egress("api.evermind.ai", "/api/v1/memories/agent", payload)
+            everos._audit_egress("api.evermind.ai", "/api/v1/memories/agent/flush", b"{}")
+
+            lines = log.read_text(encoding="utf-8").splitlines()
+            self.assertEqual(len(lines), 2)  # append-only, not truncated
+            rec = json.loads(lines[0])
+            self.assertEqual(rec["event"], "/api/v1/memories/agent")
+            self.assertEqual(rec["host"], "api.evermind.ai")
+            self.assertEqual(rec["bytes"], len(payload))
+            self.assertIn("ts", rec)
+            # the preview is REDACTED so the audit file never becomes a secret sink
+            self.assertNotIn("supersecretvalue123", rec["preview"])
+            self.assertIn("[REDACTED]", rec["preview"])
+
+    def test_audit_failure_never_raises(self):
+        # An unwritable path must be swallowed (best-effort), never break the hook.
+        os.environ["EVEROS_AUDIT_LOG"] = "/proc/nonexistent-dir/cannot/write.log"
+        everos._audit_egress("api.evermind.ai", "/x", b"{}")  # must not raise
 
 
 if __name__ == "__main__":
