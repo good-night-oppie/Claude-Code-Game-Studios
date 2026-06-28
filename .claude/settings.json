@@ -45,6 +45,11 @@
             "type": "command",
             "command": "bash .claude/hooks/detect-gaps.sh",
             "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/everos-memory.sh session-start",
+            "timeout": 10
           }
         ]
       }
@@ -103,6 +108,11 @@
             "type": "command",
             "command": "bash .claude/hooks/pre-compact.sh",
             "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/everos-memory.sh pre-compact",
+            "timeout": 10
           }
         ]
       }
@@ -127,6 +137,11 @@
             "type": "command",
             "command": "bash .claude/hooks/session-stop.sh",
             "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/everos-memory.sh session-stop",
+            "timeout": 10
           }
         ]
       }
@@ -139,6 +154,11 @@
             "type": "command",
             "command": "bash .claude/hooks/log-agent.sh",
             "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/everos-memory.sh agent-start",
+            "timeout": 5
           }
         ]
       }
@@ -150,6 +170,11 @@
           {
             "type": "command",
             "command": "bash .claude/hooks/log-agent-stop.sh",
+            "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/everos-memory.sh agent-stop",
             "timeout": 5
           }
         ]
